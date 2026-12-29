@@ -15,7 +15,8 @@ endpoint:
 | --- | --- | --- |
 | `/search?q=` | Reflected XSS | `xss` |
 | `/product?id=` | Error-based SQLi | `sqli` |
-| `/login` (POST) | SQLi + XSS | `sqli`, `xss` |
+| `/login` (POST) | SQLi + XSS + no CSRF token | `sqli`, `xss`, `csrf` |
+| `/graphql` (POST) | introspection + batching enabled | `graphql` |
 | `/go?next=` | Open redirect | `open-redirect` |
 | `/download?file=` | Path traversal / LFI | `path-traversal` |
 | `/greet?name=` | SSTI (arithmetic eval) | `ssti` |

@@ -1,12 +1,16 @@
+import json
 import re
 
 from conftest import make_ctx
 
+from redscan.core.crawler import DiscoveredForm
 from redscan.core.target import points_from_url
 from redscan.modules.cmdi import CommandInjection
 from redscan.modules.cors import CorsMisconfig
 from redscan.modules.crlf import CrlfInjection
+from redscan.modules.csrf import Csrf
 from redscan.modules.exposure import SensitiveExposure
+from redscan.modules.graphql import GraphQL
 from redscan.modules.host_header import HostHeaderInjection
 from redscan.modules.open_redirect import OpenRedirect
 from redscan.modules.path_traversal import PathTraversal
@@ -279,6 +283,57 @@ async def test_exposure_catch_all_no_false_positive():
     ctx = make_ctx(handler)
     ctx.pages = ["https://target.test/"]
     await SensitiveExposure().run(ctx)
+    assert ctx.findings == []
+
+
+async def test_graphql_introspection_and_batching():
+    def handler(method, url, params, data, headers):
+        if url.endswith("/graphql"):
+            if isinstance(data, list):
+                return {"text": json.dumps([{"data": {"__typename": "Query"}} for _ in data])}
+            q = data.get("query", "") if isinstance(data, dict) else ""
+            if "__schema" in q:
+                return {"text": json.dumps({"data": {"__schema": {"queryType": {"name": "Query"}}}})}
+            return {"text": json.dumps({"data": {"__typename": "Query"}})}
+        return {"status": 404, "text": "nope"}
+
+    ctx = make_ctx(handler)
+    ctx.pages = ["https://target.test/"]
+    await GraphQL().run(ctx)
+    names = [f.name for f in ctx.findings]
+    assert any("introspection enabled" in n for n in names)
+    assert any("batching enabled" in n for n in names)
+
+
+async def test_graphql_absent_no_finding():
+    def handler(method, url, params, data, headers):
+        return {"status": 404, "text": "Not Found"}
+
+    ctx = make_ctx(handler)
+    ctx.pages = ["https://target.test/"]
+    await GraphQL().run(ctx)
+    assert ctx.findings == []
+
+
+async def test_csrf_form_without_token():
+    ctx = make_ctx(lambda *a: {})
+    ctx.forms = [
+        DiscoveredForm(action="https://target.test/login", method="POST",
+                       fields={"username": "", "password": ""})
+    ]
+    await Csrf().run(ctx)
+    assert any("CSRF" in f.name for f in ctx.findings)
+
+
+async def test_csrf_form_with_token_not_flagged():
+    ctx = make_ctx(lambda *a: {})
+    ctx.forms = [
+        DiscoveredForm(action="https://target.test/x", method="POST",
+                       fields={"name": "", "csrf_token": "abc"}),
+        DiscoveredForm(action="https://target.test/search", method="GET",
+                       fields={"q": ""}),  # GET form is not state-changing
+    ]
+    await Csrf().run(ctx)
     assert ctx.findings == []
 
 

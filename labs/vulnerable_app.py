@@ -12,6 +12,7 @@ Scan: redscan http://127.0.0.1:8099 --i-am-authorized
 from __future__ import annotations
 
 import html
+import json
 import re
 import sys
 import time
@@ -157,9 +158,27 @@ class Handler(BaseHTTPRequestHandler):
         return self._send("<h1>404</h1>", status=404)
 
     def do_POST(self):
+        u = urlparse(self.path)
         length = int(self.headers.get("Content-Length", 0))
-        p = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode(errors="replace"),
-                                          keep_blank_values=True).items()}
+        raw = self.rfile.read(length).decode(errors="replace")
+
+        if u.path == "/graphql":  # GraphQL with introspection + batching enabled
+            try:
+                body = json.loads(raw)
+            except ValueError:
+                body = {}
+            if isinstance(body, list):
+                out = [{"data": {"__typename": "Query"}} for _ in body]
+                return self._send(json.dumps(out), ctype="application/json")
+            query = body.get("query", "") if isinstance(body, dict) else ""
+            if "__schema" in query:
+                schema = {"data": {"__schema": {"queryType": {"name": "Query"},
+                          "types": [{"name": "Query"}, {"name": "User"}]}}}
+                return self._send(json.dumps(schema), ctype="application/json")
+            return self._send(json.dumps({"data": {"__typename": "Query"}}),
+                              ctype="application/json")
+
+        p = {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
         user = p.get("username", "")
         if "'" in user or '"' in user:  # SQLi on login
             return self._send(f"SQL syntax error near '{user}' -- check your MySQL server", status=500)

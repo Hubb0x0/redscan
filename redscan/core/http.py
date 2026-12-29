@@ -100,6 +100,7 @@ class HttpClient:
         *,
         params: dict[str, Any] | None = None,
         data: dict[str, Any] | None = None,
+        json_body: Any | None = None,
         headers: dict[str, str] | None = None,
         follow_redirects: bool | None = None,
     ) -> Response:
@@ -116,6 +117,7 @@ class HttpClient:
                         url,
                         params=params,
                         data=data,
+                        json=json_body,
                         headers=headers,
                         follow_redirects=follow_redirects
                         if follow_redirects is not None

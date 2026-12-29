@@ -20,10 +20,11 @@ class FakeClient:
         self._handler = handler
         self.request_count = 0
 
-    async def request(self, method, url, *, params=None, data=None, headers=None,
-                      follow_redirects=None):
+    async def request(self, method, url, *, params=None, data=None, json_body=None,
+                      headers=None, follow_redirects=None):
         self.request_count += 1
-        result = self._handler(method, url, params or {}, data or {}, headers or {}) or {}
+        body = data if data is not None else json_body
+        result = self._handler(method, url, params or {}, body or {}, headers or {}) or {}
         return Response(
             url=url,
             method=method.upper(),

@@ -39,6 +39,8 @@ class ScanContext:
         self.injection_points: list[InjectionPoint] = []
         # In-scope page URLs discovered during crawling (for per-URL modules).
         self.pages: list[str] = []
+        # Forms discovered during crawling (for the CSRF module).
+        self.forms: list = []
 
     def add_finding(self, finding: Finding) -> bool:
         """Record a finding, collapsing duplicates. Returns True if new."""

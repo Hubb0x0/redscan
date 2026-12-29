@@ -64,6 +64,7 @@ async def run_scan(config: ScanConfig, progress: ProgressCB | None = None) -> Sc
                 injection_points.extend(
                     points_from_form(form.action, form.method, form.fields)
                 )
+            ctx.forms = crawl.forms
 
         # Always include injection points from the seed URLs themselves.
         for t in config.targets:

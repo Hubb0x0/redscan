@@ -30,6 +30,8 @@ JSON reports with severity, evidence, a reproduction payload and remediation.
 | `ssrf` | SSRF | cloud-metadata signatures (in-band) + out-of-band probes |
 | `path-traversal` | Path Traversal / LFI | encoded traversal + `/etc/passwd` & `win.ini` signatures |
 | `exposure` | Sensitive File Exposure | `.git`, `.env`, backups, actuator… with 404-baseline + signatures |
+| `csrf` | CSRF | state-changing POST forms lacking an anti-CSRF token (heuristic) |
+| `graphql` | GraphQL Exposure | endpoint discovery + introspection enabled + query batching |
 | `headers` | Headers / Cookies / JWT | HSTS, CSP, XFO, cookie flags, `alg:none` JWT, version leaks |
 
 ## Install
@@ -116,7 +118,6 @@ ruff check .
 
 - XXE and insecure-deserialization modules (need XML/serialized endpoints)
 - IDOR / access-control testing with multiple sessions
-- GraphQL introspection & batching abuse
 - Authenticated-flow recorder
 
 ## License
