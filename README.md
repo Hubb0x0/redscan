@@ -22,6 +22,7 @@ JSON reports with severity, evidence, a reproduction payload and remediation.
 | `cmdi` | OS Command Injection | `echo` marker (in-band) + time-based blind (Unix/Windows) |
 | `ssti` | Template Injection | arithmetic evaluation across Jinja2/Twig/ERB/FreeMarker/… |
 | `xss` | Reflected XSS | unique-marker reflection + context breakout analysis |
+| `dom-xss` | DOM-based / Stored XSS | headless Chromium, execution-confirmed via captured `alert()` (needs `browser` extra) |
 | `open-redirect` | Open Redirect | external witness host in `Location` |
 | `crlf` | CRLF / Response Splitting | CR/LF-injected sentinel header reflected in the response head |
 | `host-header` | Host Header Injection | spoofed Host / X-Forwarded-Host reflected in body or redirect |
@@ -42,6 +43,15 @@ pip install -e .
 ```
 
 Requires Python 3.10+.
+
+For the headless-browser module (`dom-xss`), install the optional extra:
+
+```bash
+pip install -e ".[browser]"
+python -m playwright install chromium
+```
+
+Without it, `dom-xss` simply no-ops and the other modules run normally.
 
 ## Usage
 
@@ -104,7 +114,6 @@ ruff check .
 
 ## Roadmap ideas
 
-- DOM-based & stored XSS (headless browser engine)
 - XXE and insecure-deserialization modules (need XML/serialized endpoints)
 - IDOR / access-control testing with multiple sessions
 - GraphQL introspection & batching abuse

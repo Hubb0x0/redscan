@@ -20,6 +20,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.5"]
+# Headless-browser engine for DOM-based / stored XSS (run: playwright install chromium)
+browser = ["playwright>=1.40"]
 
 [project.scripts]
 redscan = "redscan.cli:main"
@@ -39,3 +41,9 @@ target-version = "py310"
 [tool.ruff.lint]
 # PYI034 (return Self) would force typing_extensions just for __aenter__.
 ignore = ["PYI034"]
+
+[tool.ruff.lint.per-file-ignores]
+# The headless module intentionally swallows browser errors so a scan never
+# crashes when Chromium is missing or a page misbehaves.
+"redscan/modules/dom_xss.py" = ["BLE001", "S110"]
+"tests/test_dom_xss.py" = ["BLE001"]

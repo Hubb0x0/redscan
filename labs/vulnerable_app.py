@@ -31,6 +31,7 @@ HOME = """<!DOCTYPE html><html><head><title>vuln lab</title></head><body>
  <li><a href="/greet?name=guest">greet (SSTI)</a></li>
  <li><a href="/ping?host=127.0.0.1">ping (command injection)</a></li>
  <li><a href="/setlang?lang=en">setlang (CRLF)</a></li>
+ <li><a href="/dom?name=guest">dom (DOM XSS)</a></li>
  <li><a href="/api/data?user=1">api (CORS)</a></li>
 </ul>
 <form action="/search" method="GET">
@@ -139,6 +140,16 @@ class Handler(BaseHTTPRequestHandler):
             if s:  # time-based: actually sleep
                 time.sleep(min(int(s.group(1)), 6))
             return self._send(f"PING {html.escape(host)}: alive", ctype="text/plain")
+
+        if path == "/dom":  # DOM-based XSS: unsafe innerHTML sink (query + hash)
+            return self._send(
+                "<html><body><div id=out></div><script>"
+                "var p=new URLSearchParams(location.search);"
+                "document.getElementById('out').innerHTML=p.get('name')||'';"
+                "var h=decodeURIComponent(location.hash.slice(1));"
+                "if(h){document.getElementById('out').innerHTML+=h;}"
+                "</script></body></html>"
+            )
 
         if path == "/api/data":
             return self._send('{"user": "1", "ok": true}', ctype="application/json")

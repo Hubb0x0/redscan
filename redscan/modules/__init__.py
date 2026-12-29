@@ -5,6 +5,7 @@ from . import (  # noqa: F401
     cmdi,
     cors,
     crlf,
+    dom_xss,
     exposure,
     host_header,
     open_redirect,
