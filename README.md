@@ -1,5 +1,9 @@
 # redscan
 
+[![CI](https://github.com/Hubb0x0/redscan/actions/workflows/ci.yml/badge.svg)](https://github.com/Hubb0x0/redscan/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 **Modular offensive web security scanner for authorized testing.**
 
 `redscan` crawls a target web application, discovers injection points (query
@@ -37,7 +41,7 @@ JSON reports with severity, evidence, a reproduction payload and remediation.
 ## Install
 
 ```bash
-git clone https://github.com/<your-user>/redscan.git
+git clone https://github.com/Hubb0x0/redscan.git
 cd redscan
 python -m venv .venv
 # Windows: .venv\Scripts\activate   |  Linux/macOS: source .venv/bin/activate
@@ -54,6 +58,19 @@ python -m playwright install chromium
 ```
 
 Without it, `dom-xss` simply no-ops and the other modules run normally.
+
+### Run with Docker
+
+No local Python needed. The image ships the core scanner (without the headless
+`dom-xss` extra, to stay small):
+
+```bash
+docker build -t redscan .
+docker run --rm -v "$PWD/reports:/home/scanner/reports" redscan \
+  https://your-site.example --i-am-authorized -o reports -f html,json
+```
+
+The mounted volume keeps the generated reports on the host.
 
 ## Usage
 
