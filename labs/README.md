@@ -20,6 +20,9 @@ endpoint:
 | `/download?file=` | Path traversal / LFI | `path-traversal` |
 | `/greet?name=` | SSTI (arithmetic eval) | `ssti` |
 | `/ping?host=` | OS command injection | `cmdi` |
+| `/setlang?lang=` | CRLF / response splitting | `crlf` |
+| `/` (Host header) | Host header reflected in body | `host-header` |
+| `/.env`, `/.git/HEAD`, `/.git/config` | sensitive file exposure | `exposure` |
 | all responses | reflected-Origin CORS, cookies w/o flags, `alg:none` JWT, missing headers | `cors`, `headers` |
 
 ### Run it and scan it

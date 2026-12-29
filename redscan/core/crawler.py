@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections import deque
 from dataclasses import dataclass, field
-from urllib.parse import urldefrag, urljoin
+from urllib.parse import urldefrag, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -95,11 +96,47 @@ class Crawler:
         self.max_pages = max_pages
         self.max_depth = max_depth
 
+    async def _seed_from_robots_sitemap(self, seeds: list[str]) -> list[str]:
+        """Pull extra in-scope URLs from robots.txt and sitemap.xml."""
+        roots: list[str] = []
+        for s in seeds:
+            p = urlparse(s)
+            root = f"{p.scheme}://{p.netloc}"
+            if root not in roots:
+                roots.append(root)
+
+        extra: list[str] = []
+        sitemaps: list[str] = []
+        for root in roots:
+            resp = await self.client.get(root + "/robots.txt")
+            if resp.ok and resp.status == 200:
+                for line in resp.text.splitlines():
+                    line = line.strip()
+                    if line.lower().startswith("sitemap:"):
+                        sitemaps.append(line.split(":", 1)[1].strip())
+                    elif line.lower().startswith(("disallow:", "allow:")):
+                        path = line.split(":", 1)[1].strip()
+                        if path and path != "/" and "*" not in path:
+                            extra.append(urljoin(root + "/", path.lstrip("/")))
+            sitemaps.append(root + "/sitemap.xml")
+
+        for sm in sitemaps:
+            if not self.scope.in_scope(sm):
+                continue
+            resp = await self.client.get(sm)
+            if resp.ok and resp.status == 200 and "<loc" in resp.text.lower():
+                for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", resp.text, re.IGNORECASE):
+                    extra.append(loc.strip())
+
+        return [u for u in dict.fromkeys(extra) if self.scope.in_scope(u)]
+
     async def crawl(self, seeds: list[str]) -> CrawlResult:
         result = CrawlResult()
         seen: set[str] = set()
         form_keys: set[tuple] = set()
+        extra_seeds = await self._seed_from_robots_sitemap(seeds)
         queue: deque[tuple[str, int]] = deque((s, 0) for s in seeds)
+        queue.extend((u, 1) for u in extra_seeds)
 
         while queue and len(seen) < self.max_pages:
             # Fetch a batch concurrently.

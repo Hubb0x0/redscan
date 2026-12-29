@@ -5,6 +5,9 @@ from conftest import make_ctx
 from redscan.core.target import points_from_url
 from redscan.modules.cmdi import CommandInjection
 from redscan.modules.cors import CorsMisconfig
+from redscan.modules.crlf import CrlfInjection
+from redscan.modules.exposure import SensitiveExposure
+from redscan.modules.host_header import HostHeaderInjection
 from redscan.modules.open_redirect import OpenRedirect
 from redscan.modules.path_traversal import PathTraversal
 from redscan.modules.security_headers import SecurityHeaders
@@ -209,6 +212,73 @@ async def test_ssrf_reflection_not_flagged():
     ctx = make_ctx(handler)
     ctx.injection_points = points_from_url("https://target.test/ping?host=127.0.0.1")
     await Ssrf().run(ctx)
+    assert ctx.findings == []
+
+
+async def test_crlf_injection():
+    from urllib.parse import unquote
+
+    def handler(method, url, params, data, headers):
+        # Simulate the server URL-decoding the value into the response headers.
+        val = unquote(params.get("page", ""))
+        extra = {}
+        for seg in re.split(r"\r\n|\r|\n", val)[1:]:
+            mm = re.match(r"^([A-Za-z0-9-]+):\s*(.+)$", seg.strip())
+            if mm:
+                extra[mm.group(1)] = mm.group(2)
+        return {"text": "ok", "headers": extra}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/view?page=1")
+    await CrlfInjection().run(ctx)
+    assert any("CRLF" in f.name for f in ctx.findings)
+
+
+async def test_crlf_no_injection():
+    def handler(method, url, params, data, headers):
+        return {"text": "ok"}  # value never reaches headers
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/view?page=1")
+    await CrlfInjection().run(ctx)
+    assert ctx.findings == []
+
+
+async def test_host_header_injection():
+    def handler(method, url, params, data, headers):
+        h = headers.get("Host") or headers.get("X-Forwarded-Host") or ""
+        return {"text": f"<link href=http://{h}/app.css>"}
+
+    ctx = make_ctx(handler)
+    ctx.pages = ["https://target.test/"]
+    await HostHeaderInjection().run(ctx)
+    assert any("Host header injection" in f.name for f in ctx.findings)
+
+
+async def test_exposure_env_and_git():
+    def handler(method, url, params, data, headers):
+        if url.endswith("/.env"):
+            return {"status": 200, "text": "APP_ENV=production\nDB_PASSWORD=x"}
+        if url.endswith("/.git/HEAD"):
+            return {"status": 200, "text": "ref: refs/heads/main"}
+        return {"status": 200, "text": "<html>home</html>"}  # catch-all baseline
+
+    ctx = make_ctx(handler)
+    ctx.pages = ["https://target.test/"]
+    await SensitiveExposure().run(ctx)
+    names = [f.name for f in ctx.findings]
+    assert any(".env" in n for n in names)
+    assert any(".git" in n for n in names)
+
+
+async def test_exposure_catch_all_no_false_positive():
+    def handler(method, url, params, data, headers):
+        # Everything returns the same 200 page (SPA fallback) with no secrets.
+        return {"status": 200, "text": "<html><body>app</body></html>"}
+
+    ctx = make_ctx(handler)
+    ctx.pages = ["https://target.test/"]
+    await SensitiveExposure().run(ctx)
     assert ctx.findings == []
 
 

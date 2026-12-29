@@ -23,9 +23,12 @@ JSON reports with severity, evidence, a reproduction payload and remediation.
 | `ssti` | Template Injection | arithmetic evaluation across Jinja2/Twig/ERB/FreeMarker/… |
 | `xss` | Reflected XSS | unique-marker reflection + context breakout analysis |
 | `open-redirect` | Open Redirect | external witness host in `Location` |
+| `crlf` | CRLF / Response Splitting | CR/LF-injected sentinel header reflected in the response head |
+| `host-header` | Host Header Injection | spoofed Host / X-Forwarded-Host reflected in body or redirect |
 | `cors` | CORS misconfig | reflected / null / prefix / suffix origin + credentials |
 | `ssrf` | SSRF | cloud-metadata signatures (in-band) + out-of-band probes |
 | `path-traversal` | Path Traversal / LFI | encoded traversal + `/etc/passwd` & `win.ini` signatures |
+| `exposure` | Sensitive File Exposure | `.git`, `.env`, backups, actuator… with 404-baseline + signatures |
 | `headers` | Headers / Cookies / JWT | HSTS, CSP, XFO, cookie flags, `alg:none` JWT, version leaks |
 
 ## Install
@@ -102,10 +105,10 @@ ruff check .
 ## Roadmap ideas
 
 - DOM-based & stored XSS (headless browser engine)
-- XXE, insecure deserialization, CRLF/header injection modules
+- XXE and insecure-deserialization modules (need XML/serialized endpoints)
 - IDOR / access-control testing with multiple sessions
 - GraphQL introspection & batching abuse
-- Robots/sitemap seeding, auth-flow recorder
+- Authenticated-flow recorder
 
 ## License
 

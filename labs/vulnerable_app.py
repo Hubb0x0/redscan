@@ -30,6 +30,7 @@ HOME = """<!DOCTYPE html><html><head><title>vuln lab</title></head><body>
  <li><a href="/download?file=report.txt">download (path traversal)</a></li>
  <li><a href="/greet?name=guest">greet (SSTI)</a></li>
  <li><a href="/ping?host=127.0.0.1">ping (command injection)</a></li>
+ <li><a href="/setlang?lang=en">setlang (CRLF)</a></li>
  <li><a href="/api/data?user=1">api (CORS)</a></li>
 </ul>
 <form action="/search" method="GET">
@@ -73,7 +74,29 @@ class Handler(BaseHTTPRequestHandler):
         path = u.path
 
         if path == "/":
-            return self._send(HOME)
+            # Host header injection: reflect the Host header into the body.
+            host = self.headers.get("Host", "")
+            return self._send(HOME + f"\n<!-- canonical: http://{host}/ -->")
+
+        if path == "/setlang":  # CRLF injection: write user input into response headers
+            lang = q.get("lang", "")
+            extra = []
+            for seg in re.split(r"\r\n|\r|\n", lang)[1:]:
+                mm = re.match(r"^([A-Za-z0-9-]+):\s*(.+)$", seg.strip())
+                if mm:
+                    extra.append((mm.group(1), mm.group(2)))
+            return self._send("language set", ctype="text/plain", extra=extra)
+
+        if path == "/.env":  # sensitive file exposure
+            return self._send(
+                "APP_ENV=production\nAPP_KEY=base64:QUJDREVGRw==\nDB_PASSWORD=s3cr3t\n",
+                ctype="text/plain",
+            )
+        if path == "/.git/HEAD":
+            return self._send("ref: refs/heads/main\n", ctype="text/plain")
+        if path == "/.git/config":
+            return self._send("[core]\n\trepositoryformatversion = 0\n\tbare = false\n",
+                              ctype="text/plain")
 
         if path == "/search":  # reflected XSS
             return self._send(f"<html><body><h2>Results for {q.get('q', '')}</h2></body></html>")
