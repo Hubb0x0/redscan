@@ -1,11 +1,16 @@
+import re
+
 from conftest import make_ctx
 
 from redscan.core.target import points_from_url
+from redscan.modules.cmdi import CommandInjection
 from redscan.modules.cors import CorsMisconfig
 from redscan.modules.open_redirect import OpenRedirect
 from redscan.modules.path_traversal import PathTraversal
 from redscan.modules.security_headers import SecurityHeaders
 from redscan.modules.sqli import SqlInjection
+from redscan.modules.ssrf import Ssrf
+from redscan.modules.ssti import Ssti
 from redscan.modules.xss_reflected import ReflectedXss
 
 
@@ -106,6 +111,105 @@ async def test_jwt_alg_none():
     ctx.pages = ["https://target.test/"]
     await SecurityHeaders().run(ctx)
     assert any(f.name == "JWT with alg=none" for f in ctx.findings)
+
+
+async def test_ssti_arithmetic_eval():
+    def handler(method, url, params, data, headers):
+        name = params.get("name", "")
+        m = re.search(r"(\d+)\*(\d+)", name)
+        if m:  # evaluate like a template engine would
+            return {"text": f"Hello {int(m.group(1)) * int(m.group(2))}"}
+        return {"text": f"Hello {name}"}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/greet?name=guest")
+    await Ssti().run(ctx)
+    assert any("Template Injection" in f.name for f in ctx.findings)
+    assert ctx.findings[0].severity.label == "Critical"
+
+
+async def test_ssti_no_eval_no_finding():
+    def handler(method, url, params, data, headers):
+        # Reflects the raw expression without evaluating it.
+        return {"text": f"Hello {params.get('name', '')}"}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/greet?name=guest")
+    await Ssti().run(ctx)
+    assert ctx.findings == []
+
+
+async def test_cmdi_echo_marker():
+    def handler(method, url, params, data, headers):
+        host = params.get("host", "")
+        m = re.search(r"echo\s+([A-Za-z0-9_]+)", host)
+        if m:
+            return {"text": f"PING output: {m.group(1)}"}
+        return {"text": "alive"}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/ping?host=127.0.0.1")
+    await CommandInjection().run(ctx)
+    assert any("echo marker" in f.name for f in ctx.findings)
+
+
+async def test_cmdi_time_based():
+    def handler(method, url, params, data, headers):
+        host = params.get("host", "")
+        m = re.search(r"(?:sleep|ping -n|timeout /t)\s*(\d+)", host)
+        if m:
+            return {"text": "alive", "elapsed": int(m.group(1)) + 0.1}
+        return {"text": "alive", "elapsed": 0.02}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/ping?host=127.0.0.1")
+    await CommandInjection().run(ctx)
+    assert any("time-based" in f.name for f in ctx.findings)
+
+
+async def test_cmdi_clean_no_finding():
+    def handler(method, url, params, data, headers):
+        return {"text": "alive", "elapsed": 0.02}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/ping?host=127.0.0.1")
+    await CommandInjection().run(ctx)
+    assert ctx.findings == []
+
+
+async def test_cmdi_reflection_not_flagged():
+    # An endpoint that merely reflects the input must NOT be flagged as cmdi.
+    def handler(method, url, params, data, headers):
+        return {"text": f"Results for {params.get('host', '')}", "elapsed": 0.02}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/ping?host=127.0.0.1")
+    await CommandInjection().run(ctx)
+    assert ctx.findings == []
+
+
+async def test_ssrf_metadata_true_positive():
+    def handler(method, url, params, data, headers):
+        host = params.get("host", "")
+        if "169.254.169.254" in host:  # server actually fetched metadata
+            return {"text": "ami-id\nami-launch-index\niam/\nAccessKeyId"}
+        return {"text": "ok"}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/fetch?host=http://a")
+    await Ssrf().run(ctx)
+    assert any("SSRF" in f.name for f in ctx.findings)
+
+
+async def test_ssrf_reflection_not_flagged():
+    # Reflecting the injected probe URL must NOT trigger the metadata signatures.
+    def handler(method, url, params, data, headers):
+        return {"text": f"PING {params.get('host', '')}: alive"}
+
+    ctx = make_ctx(handler)
+    ctx.injection_points = points_from_url("https://target.test/ping?host=127.0.0.1")
+    await Ssrf().run(ctx)
+    assert ctx.findings == []
 
 
 async def test_cors_reflected_with_credentials():

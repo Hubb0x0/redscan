@@ -2,12 +2,14 @@
 
 # Import side-effects register every module.
 from . import (  # noqa: F401
+    cmdi,
     cors,
     open_redirect,
     path_traversal,
     security_headers,
     sqli,
     ssrf,
+    ssti,
     xss_reflected,
 )
 from .base import BaseModule, all_modules, get_modules

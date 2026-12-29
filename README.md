@@ -19,6 +19,8 @@ JSON reports with severity, evidence, a reproduction payload and remediation.
 | Module | Class | Techniques |
 | --- | --- | --- |
 | `sqli` | SQL Injection | error-based, boolean-based blind, time-based blind |
+| `cmdi` | OS Command Injection | `echo` marker (in-band) + time-based blind (Unix/Windows) |
+| `ssti` | Template Injection | arithmetic evaluation across Jinja2/Twig/ERB/FreeMarker/… |
 | `xss` | Reflected XSS | unique-marker reflection + context breakout analysis |
 | `open-redirect` | Open Redirect | external witness host in `Location` |
 | `cors` | CORS misconfig | reflected / null / prefix / suffix origin + credentials |
@@ -100,7 +102,7 @@ ruff check .
 ## Roadmap ideas
 
 - DOM-based & stored XSS (headless browser engine)
-- SSTI, XXE, deserialization modules
+- XXE, insecure deserialization, CRLF/header injection modules
 - IDOR / access-control testing with multiple sessions
 - GraphQL introspection & batching abuse
 - Robots/sitemap seeding, auth-flow recorder

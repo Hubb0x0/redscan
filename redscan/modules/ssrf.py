@@ -85,8 +85,13 @@ class Ssrf(BaseModule):
             resp = await self._send(ctx, point, probe)
             if not resp.ok:
                 continue
+            # Strip the reflected probe URL first: otherwise the signatures
+            # (`iam/`, `security-credentials`, ...) match our own injected payload
+            # echoed back, not actual fetched metadata. Real SSRF returns the
+            # metadata *body*, which survives removing the probe string.
+            cleaned = resp.text.replace(probe, "")
             for sig in META_SIGNATURES:
-                m = sig.search(resp.text)
+                m = sig.search(cleaned)
                 if m:
                     ctx.add_finding(
                         Finding(
